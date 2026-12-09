@@ -1,0 +1,1206 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>AVIATION GEEK268 / VATSIM — IFR Pilot Kneeboard</title>
+  <style>
+    :root {
+      --bg: #f1f5f9;
+      --surface: #ffffff;
+      --surface-alt: #f8fafc;
+      --border: #1e293b;
+      --border-light: #cbd5e1;
+      --text: #0f172a;
+      --text-muted: #475569;
+      --accent: #0f172a;
+      --accent-text: #ffffff;
+      --badge-bg: #e2e8f0;
+      --badge-text: #0f172a;
+      --primary: #0284c7;
+      --primary-hover: #0369a1;
+      --danger: #dc2626;
+      --success: #16a34a;
+      --input-bg: #ffffff;
+      --ink: #1d4ed8;
+    }
+
+    [data-theme="dark"] {
+      --bg: #020617;
+      --surface: #0f172a;
+      --surface-alt: #1e293b;
+      --border: #38bdf8;
+      --border-light: #334155;
+      --text: #f8fafc;
+      --text-muted: #94a3b8;
+      --accent: #1e293b;
+      --accent-text: #38bdf8;
+      --badge-bg: #1e293b;
+      --badge-text: #38bdf8;
+      --primary: #0284c7;
+      --primary-hover: #0ea5e9;
+      --danger: #ef4444;
+      --success: #22c55e;
+      --input-bg: #0b1120;
+      --ink: #fbbf24;
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    body {
+      margin: 0;
+      padding: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      background-color: var(--bg);
+      color: var(--text);
+      line-height: 1.35;
+    }
+
+    /* Top Control Bar */
+    .toolbar {
+      position: sticky;
+      top: 0;
+      z-index: 100;
+      background: var(--surface);
+      border-bottom: 1px solid var(--border-light);
+      padding: 10px 14px;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      align-items: center;
+      justify-content: space-between;
+      box-shadow: 0 2px 6px rgba(0, 0, 0, 0.08);
+    }
+
+    .toolbar-group {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      align-items: center;
+    }
+
+    .toolbar input[type="text"] {
+      font-size: 16px;
+      padding: 7px 10px;
+      border: 1px solid var(--border-light);
+      border-radius: 6px;
+      background: var(--input-bg);
+      color: var(--text);
+      width: 170px;
+    }
+
+    .btn {
+      font-size: 14px;
+      font-weight: 600;
+      padding: 8px 12px;
+      border-radius: 6px;
+      border: 1px solid transparent;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      transition: background 0.15s ease;
+    }
+
+    .btn-primary {
+      background: var(--primary);
+      color: #ffffff;
+    }
+
+    .btn-primary:hover {
+      background: var(--primary-hover);
+    }
+
+    .btn-secondary {
+      background: var(--surface-alt);
+      color: var(--text);
+      border-color: var(--border-light);
+    }
+
+    .btn-danger {
+      background: transparent;
+      color: var(--danger);
+      border-color: var(--danger);
+    }
+
+    .btn-pen-active {
+      background: var(--primary);
+      color: #ffffff;
+      border-color: var(--primary);
+    }
+
+    .btn-eraser-active {
+      background: var(--danger);
+      color: #ffffff;
+      border-color: var(--danger);
+    }
+
+    .btn:disabled {
+      opacity: 0.45;
+      cursor: default;
+    }
+
+    .status-msg {
+      font-size: 12px;
+      color: var(--text-muted);
+      padding: 2px 6px;
+    }
+
+    /* Kneeboard Sheet Container */
+    .sheet-wrapper {
+      max-width: 920px;
+      margin: 14px auto 40px auto;
+      padding: 0 10px;
+    }
+
+    .kneeboard {
+      position: relative;
+      background: var(--surface);
+      border: 2px solid var(--border);
+      border-radius: 4px;
+      overflow: hidden;
+      box-shadow: 0 4px 18px rgba(0, 0, 0, 0.08);
+    }
+
+    /* Header Banner */
+    .kb-header {
+      background: var(--accent);
+      color: var(--accent-text);
+      padding: 10px 14px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 6px;
+      border-bottom: 2px solid var(--border);
+    }
+
+    .kb-title {
+      font-weight: 800;
+      font-size: 16px;
+      letter-spacing: 0.5px;
+    }
+
+    .kb-subtitle {
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.8px;
+      opacity: 0.9;
+    }
+
+    /* Grid Cells & Form Inputs */
+    .grid-row {
+      display: grid;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .cols-4 { grid-template-columns: repeat(4, 1fr); }
+    .cols-3 { grid-template-columns: repeat(3, 1fr); }
+    .cols-2 { grid-template-columns: repeat(2, 1fr); }
+    .cols-7 { grid-template-columns: 0.7fr 1.3fr 1fr 1.3fr 1.1fr 1.1fr 0.8fr; }
+
+    .cell {
+      padding: 6px 8px;
+      border-right: 1px solid var(--border-light);
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+    }
+
+    .cell:last-child {
+      border-right: none;
+    }
+
+    .cell-label {
+      font-size: 10px;
+      font-weight: 800;
+      text-transform: uppercase;
+      letter-spacing: 0.4px;
+      color: var(--text-muted);
+      margin-bottom: 3px;
+    }
+
+    .cell input,
+    .cell textarea {
+      width: 100%;
+      border: none;
+      background: transparent;
+      color: var(--text);
+      font-family: "SF Mono", Menlo, Monaco, Consolas, monospace;
+      font-size: 16px;
+      font-weight: 600;
+      padding: 2px 0;
+      outline: none;
+      resize: vertical;
+    }
+
+    .cell input::placeholder,
+    .cell textarea::placeholder {
+      color: var(--text-muted);
+      opacity: 0.45;
+      font-weight: 400;
+    }
+
+    .uppercase {
+      text-transform: uppercase;
+    }
+
+    /* Section Bars */
+    .section-bar {
+      background: var(--badge-bg);
+      color: var(--badge-text);
+      font-weight: 800;
+      font-size: 12px;
+      letter-spacing: 0.6px;
+      padding: 5px 10px;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    .metar-strip {
+      background: var(--surface-alt);
+      padding: 4px 8px;
+      font-family: "SF Mono", Menlo, Monaco, Consolas, monospace;
+      font-size: 11px;
+      color: var(--text-muted);
+      border-bottom: 1px solid var(--border);
+      word-break: break-word;
+    }
+
+    /* Quick-insert Shorthand Chips */
+    .chip-bar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 4px;
+      margin-top: 4px;
+    }
+
+    .chip {
+      font-size: 11px;
+      font-weight: 700;
+      padding: 2px 6px;
+      border-radius: 4px;
+      border: 1px solid var(--border-light);
+      background: var(--surface-alt);
+      color: var(--text);
+      cursor: pointer;
+    }
+
+    .chip:active {
+      background: var(--primary);
+      color: #fff;
+    }
+
+    /* Freehand Ink Overlay (Apple Pencil) */
+    .ink-layer {
+      position: absolute;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      z-index: 20;
+      pointer-events: none; /* Pen Off: taps, typing and Scribble reach the inputs below */
+    }
+
+    .kneeboard.pen-on {
+      outline: 3px solid var(--primary);
+      outline-offset: 2px;
+    }
+
+    .kneeboard.pen-on .ink-layer {
+      pointer-events: auto;
+      cursor: crosshair;
+      touch-action: pan-x pan-y; /* fingers still scroll; Pencil touches are captured in JS */
+      -webkit-user-select: none;
+      user-select: none;
+      -webkit-touch-callout: none;
+    }
+
+    .kneeboard.eraser-on {
+      outline: 3px dashed var(--danger);
+    }
+
+    .kneeboard.eraser-on .ink-layer {
+      pointer-events: auto;
+      touch-action: pan-x pan-y;
+      user-select: none;
+      -webkit-user-select: none;
+      cursor: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='22' height='22'%3E%3Ccircle cx='11' cy='11' r='9.5' fill='rgba(255,255,255,0.35)' stroke='%23dc2626' stroke-width='1.5'/%3E%3C/svg%3E") 11 11, cell;
+    }
+
+    /* Responsive adjustments for smaller screens */
+    @media (max-width: 720px) {
+      .cols-7 { grid-template-columns: repeat(2, 1fr); }
+      .cols-4 { grid-template-columns: repeat(2, 1fr); }
+      .cols-3 { grid-template-columns: 1fr; }
+      .cols-2 { grid-template-columns: 1fr; }
+      .cell { border-bottom: 1px solid var(--border-light); }
+    }
+
+    /* Clean 1-Page Print Layout */
+    @media print {
+      body { background: #fff; color: #000; }
+      .toolbar, .chip-bar, .ink-layer { display: none !important; }
+      .kneeboard.pen-on, .kneeboard.eraser-on { outline: none; }
+      .sheet-wrapper { margin: 0; padding: 0; max-width: 100%; }
+      .kneeboard { box-shadow: none; border: 1.5px solid #000; }
+      .kb-header { background: #0f172a !important; color: #fff !important; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+      .section-bar { background: #e2e8f0 !important; color: #000 !important; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+      .cell input, .cell textarea { font-size: 12px; color: #000; }
+    }
+  </style>
+</head>
+<body>
+
+  <!-- Top Controls -->
+  <div class="toolbar">
+    <div class="toolbar-group">
+      <input type="text" id="sb_username" placeholder="SimBrief User / ID" />
+      <button class="btn btn-primary" onclick="importSimBrief()">Import SimBrief</button>
+      <button class="btn btn-secondary" onclick="fetchVatsimAtc()">VATSIM ATC</button>
+      <span id="status_msg" class="status-msg">Ready</span>
+    </div>
+    <div class="toolbar-group">
+      <button type="button" class="btn btn-secondary" id="pen_btn" onclick="togglePen()" aria-pressed="false">Pen: Off</button>
+      <button type="button" class="btn btn-secondary" id="eraser_btn" onclick="toggleEraser()" aria-pressed="false">Eraser: Off</button>
+      <button type="button" class="btn btn-secondary" id="undo_btn" onclick="undoInk()" disabled title="Undo last ink change">Undo</button>
+      <button type="button" class="btn btn-secondary" onclick="clearInk()">Clear Ink</button>
+      <button class="btn btn-secondary" onclick="toggleTheme()" id="theme_btn">Night Mode</button>
+      <button class="btn btn-secondary" onclick="window.print()">Print / PDF</button>
+      <button class="btn btn-danger" onclick="resetSheet()">New Flight</button>
+    </div>
+  </div>
+
+  <!-- Kneeboard Sheet -->
+  <div class="sheet-wrapper">
+    <div class="kneeboard">
+
+      <!-- Main Header -->
+      <div class="kb-header">
+        <div>
+          <div class="kb-title">AVIATION GEEK268 / VATSIM — IFR FLIGHT NOTES</div>
+          <div class="kb-subtitle">PILOT KNEEBOARD • SIMULATION USE ONLY</div>
+        </div>
+        <div class="kb-subtitle" id="utc_clock">UTC --:--Z</div>
+      </div>
+
+      <!-- Flight Metadata -->
+      <div class="grid-row cols-4">
+        <div class="cell">
+          <div class="cell-label">Callsign</div>
+          <input type="text" id="callsign" class="uppercase" />
+        </div>
+        <div class="cell">
+          <div class="cell-label">Aircraft</div>
+          <input type="text" id="aircraft" class="uppercase" />
+        </div>
+        <div class="cell">
+          <div class="cell-label">Departure ICAO</div>
+          <input type="text" id="dep_icao" class="uppercase" maxlength="4" />
+        </div>
+        <div class="cell">
+          <div class="cell-label">Destination ICAO</div>
+          <input type="text" id="arr_icao" class="uppercase" maxlength="4" />
+        </div>
+      </div>
+
+      <div class="grid-row cols-4">
+        <div class="cell">
+          <div class="cell-label">Date / UTC</div>
+          <input type="text" id="date_utc" />
+        </div>
+        <div class="cell">
+          <div class="cell-label">Dep Gate / Stand</div>
+          <input type="text" id="dep_gate" class="uppercase" />
+        </div>
+        <div class="cell">
+          <div class="cell-label">Cruise FL</div>
+          <input type="text" id="cruise_fl" class="uppercase" />
+        </div>
+        <div class="cell">
+          <div class="cell-label">Arr Gate / Stand</div>
+          <input type="text" id="arr_gate" class="uppercase" />
+        </div>
+      </div>
+
+      <!-- 01 / DEPARTURE ATIS -->
+      <div class="section-bar">01 / DEPARTURE ATIS</div>
+      <div class="grid-row cols-7">
+        <div class="cell">
+          <div class="cell-label">ATIS Info</div>
+          <input type="text" id="dep_atis" class="uppercase" maxlength="2" />
+        </div>
+        <div class="cell">
+          <div class="cell-label">Wind / Gust</div>
+          <input type="text" id="dep_wind" />
+        </div>
+        <div class="cell">
+          <div class="cell-label">Visibility</div>
+          <input type="text" id="dep_vis" />
+        </div>
+        <div class="cell">
+          <div class="cell-label">Sky / Clouds</div>
+          <input type="text" id="dep_sky" class="uppercase" />
+        </div>
+        <div class="cell">
+          <div class="cell-label">Temp / DP</div>
+          <input type="text" id="dep_temp" />
+        </div>
+        <div class="cell">
+          <div class="cell-label">QNH / Altim</div>
+          <input type="text" id="dep_qnh" />
+        </div>
+        <div class="cell">
+          <div class="cell-label">Runway</div>
+          <input type="text" id="dep_rwy" class="uppercase" />
+        </div>
+      </div>
+      <div class="metar-strip" id="dep_metar_raw">DEP METAR: Not loaded</div>
+
+      <!-- 02 / IFR CLEARANCE -->
+      <div class="section-bar">02 / IFR CLEARANCE</div>
+      <div class="grid-row cols-4">
+        <div class="cell">
+          <div class="cell-label">Delivery Freq</div>
+          <input type="text" id="freq_del" />
+        </div>
+        <div class="cell">
+          <div class="cell-label">Ground Freq</div>
+          <input type="text" id="freq_gnd" />
+        </div>
+        <div class="cell">
+          <div class="cell-label">Tower Freq</div>
+          <input type="text" id="freq_twr" />
+        </div>
+        <div class="cell">
+          <div class="cell-label">Departure Freq</div>
+          <input type="text" id="freq_dep" />
+        </div>
+      </div>
+
+      <div class="grid-row cols-4">
+        <div class="cell">
+          <div class="cell-label">Cleared To / SID</div>
+          <input type="text" id="clr_sid" class="uppercase" />
+        </div>
+        <div class="cell">
+          <div class="cell-label">Initial Altitude</div>
+          <input type="text" id="clr_init_alt" class="uppercase" />
+        </div>
+        <div class="cell">
+          <div class="cell-label">Expected FL</div>
+          <input type="text" id="clr_exp_fl" class="uppercase" />
+        </div>
+        <div class="cell">
+          <div class="cell-label">Squawk</div>
+          <input type="text" id="clr_squawk" maxlength="4" />
+        </div>
+      </div>
+
+      <div class="grid-row cols-2">
+        <div class="cell">
+          <div class="cell-label">Pushback / Start</div>
+          <input type="text" id="pushback" />
+        </div>
+        <div class="cell">
+          <div class="cell-label">Taxi to RWY / Via / Hold Short</div>
+          <input type="text" id="taxi_out" />
+          <div class="chip-bar">
+            <button type="button" class="chip" onclick="appendText('taxi_out', 'RWY ')">+RWY</button>
+            <button type="button" class="chip" onclick="appendText('taxi_out', 'via ')">+VIA</button>
+            <button type="button" class="chip" onclick="appendText('taxi_out', 'H/S ')">+H/S</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- 03 / DEPARTURE & ENROUTE -->
+      <div class="section-bar">03 / DEPARTURE &amp; ENROUTE</div>
+      <div class="grid-row cols-3">
+        <div class="cell">
+          <div class="cell-label">Takeoff RWY / Int</div>
+          <input type="text" id="to_rwy" class="uppercase" />
+        </div>
+        <div class="cell">
+          <div class="cell-label">Initial Heading / Fix</div>
+          <input type="text" id="init_hdg" class="uppercase" />
+        </div>
+        <div class="cell">
+          <div class="cell-label">Center / Next Freq</div>
+          <input type="text" id="freq_ctr" />
+        </div>
+      </div>
+
+      <div class="grid-row" style="grid-template-columns: 1fr;">
+        <div class="cell">
+          <div class="cell-label">Filed Route &amp; Enroute Restrictions</div>
+          <textarea id="route" rows="2" class="uppercase"></textarea>
+        </div>
+      </div>
+
+      <!-- 04 / ARRIVAL ATIS -->
+      <div class="section-bar">04 / ARRIVAL ATIS</div>
+      <div class="grid-row cols-7">
+        <div class="cell">
+          <div class="cell-label">ATIS Info</div>
+          <input type="text" id="arr_atis" class="uppercase" maxlength="2" />
+        </div>
+        <div class="cell">
+          <div class="cell-label">Wind / Gust</div>
+          <input type="text" id="arr_wind" />
+        </div>
+        <div class="cell">
+          <div class="cell-label">Visibility</div>
+          <input type="text" id="arr_vis" />
+        </div>
+        <div class="cell">
+          <div class="cell-label">Sky / Clouds</div>
+          <input type="text" id="arr_sky" class="uppercase" />
+        </div>
+        <div class="cell">
+          <div class="cell-label">Temp / DP</div>
+          <input type="text" id="arr_temp" />
+        </div>
+        <div class="cell">
+          <div class="cell-label">QNH / Altim</div>
+          <input type="text" id="arr_qnh" />
+        </div>
+        <div class="cell">
+          <div class="cell-label">Runway</div>
+          <input type="text" id="arr_rwy" class="uppercase" />
+        </div>
+      </div>
+      <div class="metar-strip" id="arr_metar_raw">ARR METAR: Not loaded</div>
+
+      <!-- 05 / ARRIVAL & APPROACH -->
+      <div class="section-bar">05 / ARRIVAL &amp; APPROACH</div>
+      <div class="grid-row cols-4">
+        <div class="cell">
+          <div class="cell-label">STAR / Transition</div>
+          <input type="text" id="star" class="uppercase" />
+        </div>
+        <div class="cell">
+          <div class="cell-label">Approach / RWY / ILS</div>
+          <input type="text" id="approach" class="uppercase" />
+        </div>
+        <div class="cell">
+          <div class="cell-label">DA / MDA</div>
+          <input type="text" id="da_mda" class="uppercase" />
+        </div>
+        <div class="cell">
+          <div class="cell-label">MSA</div>
+          <input type="text" id="msa" class="uppercase" />
+        </div>
+      </div>
+
+      <div class="grid-row cols-4">
+        <div class="cell">
+          <div class="cell-label">Approach Freq</div>
+          <input type="text" id="freq_app" />
+        </div>
+        <div class="cell">
+          <div class="cell-label">Arrival Tower Freq</div>
+          <input type="text" id="freq_arr_twr" />
+        </div>
+        <div class="cell">
+          <div class="cell-label">Arrival Ground Freq</div>
+          <input type="text" id="freq_arr_gnd" />
+        </div>
+        <div class="cell">
+          <div class="cell-label">Exit / Taxi to Stand</div>
+          <input type="text" id="taxi_in" />
+        </div>
+      </div>
+
+      <div class="grid-row" style="grid-template-columns: 1fr; border-bottom: none;">
+        <div class="cell">
+          <div class="cell-label">Descent / Vectors / Speed / ATC Notes</div>
+          <textarea id="atc_notes" rows="3"></textarea>
+          <div class="chip-bar">
+            <button type="button" class="chip" onclick="appendText('atc_notes', 'Descend FL')">+Descend FL</button>
+            <button type="button" class="chip" onclick="appendText('atc_notes', 'Descend ')">+Descend ft</button>
+            <button type="button" class="chip" onclick="appendText('atc_notes', 'HDG ')">+HDG</button>
+            <button type="button" class="chip" onclick="appendText('atc_notes', 'SPD ')">+SPD</button>
+            <button type="button" class="chip" onclick="appendText('atc_notes', 'Cleared ILS ')">+Cleared ILS</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Freehand ink overlay (toggle with the Pen button) -->
+      <canvas id="ink_canvas" class="ink-layer" aria-hidden="true"></canvas>
+
+    </div>
+  </div>
+
+  <script>
+    const FIELD_IDS = [
+      'sb_username', 'callsign', 'aircraft', 'dep_icao', 'arr_icao',
+      'date_utc', 'dep_gate', 'cruise_fl', 'arr_gate',
+      'dep_atis', 'dep_wind', 'dep_vis', 'dep_sky', 'dep_temp', 'dep_qnh', 'dep_rwy',
+      'freq_del', 'freq_gnd', 'freq_twr', 'freq_dep',
+      'clr_sid', 'clr_init_alt', 'clr_exp_fl', 'clr_squawk',
+      'pushback', 'taxi_out', 'to_rwy', 'init_hdg', 'freq_ctr', 'route',
+      'arr_atis', 'arr_wind', 'arr_vis', 'arr_sky', 'arr_temp', 'arr_qnh', 'arr_rwy',
+      'star', 'approach', 'da_mda', 'msa',
+      'freq_app', 'freq_arr_twr', 'freq_arr_gnd', 'taxi_in', 'atc_notes'
+    ];
+
+    const STORAGE_KEY = 'ag268_vatsim_kneeboard_v1';
+
+    // Values last written by SimBrief / VATSIM, keyed by field id. Lets a new import
+    // clear its own stale data without ever touching text the pilot typed.
+    let autoFilled = {};
+
+    // Write an imported value. A non-empty value replaces the field. An empty value
+    // only clears the field if it still holds what an earlier import put there.
+    function setAutoField(id, value) {
+      const el = document.getElementById(id);
+      if (!el) return false;
+      const v = value == null ? '' : String(value).trim();
+      if (v) {
+        el.value = v;
+        autoFilled[id] = v;
+        return true;
+      }
+      if (autoFilled[id] !== undefined && el.value === autoFilled[id]) el.value = '';
+      delete autoFilled[id];
+      return false;
+    }
+
+    // Update live UTC clock
+    function updateClock() {
+      const now = new Date();
+      const hh = String(now.getUTCHours()).padStart(2, '0');
+      const mm = String(now.getUTCMinutes()).padStart(2, '0');
+      document.getElementById('utc_clock').textContent = `UTC ${hh}:${mm}Z`;
+    }
+    setInterval(updateClock, 15000);
+    updateClock();
+
+    // Save all inputs to localStorage
+    function saveState() {
+      const data = {};
+      FIELD_IDS.forEach(id => {
+        const el = document.getElementById(id);
+        if (el) data[id] = el.value;
+      });
+      data.dep_metar_raw = document.getElementById('dep_metar_raw').textContent;
+      data.arr_metar_raw = document.getElementById('arr_metar_raw').textContent;
+      data._auto = autoFilled;
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
+    }
+
+    // Load saved inputs
+    function loadState() {
+      const raw = localStorage.getItem(STORAGE_KEY);
+      if (!raw) return;
+      try {
+        const data = JSON.parse(raw);
+        FIELD_IDS.forEach(id => {
+          if (data[id] !== undefined && document.getElementById(id)) {
+            document.getElementById(id).value = data[id];
+          }
+        });
+        if (data.dep_metar_raw) document.getElementById('dep_metar_raw').textContent = data.dep_metar_raw;
+        if (data.arr_metar_raw) document.getElementById('arr_metar_raw').textContent = data.arr_metar_raw;
+        if (data._auto && typeof data._auto === 'object') autoFilled = data._auto;
+      } catch (e) {
+        console.error('Failed to load saved state', e);
+      }
+    }
+
+    // Attach auto-save listeners
+    FIELD_IDS.forEach(id => {
+      const el = document.getElementById(id);
+      if (el) el.addEventListener('input', saveState);
+    });
+
+    // Theme toggle
+    function toggleTheme() {
+      const html = document.documentElement;
+      const isDark = html.getAttribute('data-theme') === 'dark';
+      html.setAttribute('data-theme', isDark ? 'light' : 'dark');
+      document.getElementById('theme_btn').textContent = isDark ? 'Night Mode' : 'Day Mode';
+      localStorage.setItem('ag268_kb_theme', isDark ? 'light' : 'dark');
+      redrawInk();
+    }
+
+    const savedTheme = localStorage.getItem('ag268_kb_theme');
+    if (savedTheme === 'dark') {
+      document.documentElement.setAttribute('data-theme', 'dark');
+      document.getElementById('theme_btn').textContent = 'Day Mode';
+    }
+
+    // Append shorthand text to field
+    function appendText(fieldId, snippet) {
+      const el = document.getElementById(fieldId);
+      if (!el) return;
+      const needsSpace = el.value.length > 0 && !el.value.endsWith(' ') && !el.value.endsWith('\n');
+      el.value += (needsSpace ? ' ' : '') + snippet;
+      el.focus();
+      saveState();
+    }
+
+    // Parse basic METAR tokens into ATIS boxes
+    function parseMetar(metar) {
+      const out = { wind: '', vis: '', sky: '', temp: '', qnh: '' };
+      const windMatch = metar.match(/\b(\d{3}|VRB)(\d{2,3})(G\d{2,3})?KT\b/);
+      if (windMatch) out.wind = `${windMatch[1]}/${windMatch[2]}${windMatch[3] || ''} kt`;
+
+      if (metar.includes('CAVOK') || / 9999( |$)/.test(metar)) {
+        out.vis = '10+ km';
+      } else {
+        const visSm = metar.match(/\b(\d{1,2}SM)\b/);
+        const visM = metar.match(/\s(\d{4})\s/);
+        if (visSm) out.vis = visSm[1];
+        else if (visM) out.vis = `${visM[1]} m`;
+      }
+
+      const skyMatches = metar.match(/\b(FEW|SCT|BKN|OVC|VV)\d{3}(CB|TCU)?\b/g);
+      if (skyMatches) out.sky = skyMatches.join(' ');
+      else if (metar.includes('CAVOK') || metar.includes('SKC') || metar.includes('CLR')) out.sky = 'CAVOK / CLR';
+
+      const tempMatch = metar.match(/\b(M?\d{2})\/(M?\d{2})\b/);
+      if (tempMatch) out.temp = `${tempMatch[1]}/${tempMatch[2]} C`;
+
+      const qnhMatch = metar.match(/\b(Q\d{4}|A\d{4})\b/);
+      if (qnhMatch) {
+        const rawQ = qnhMatch[1];
+        out.qnh = rawQ.startsWith('Q')
+          ? `${rawQ.slice(1)} hPa`
+          : `${(parseInt(rawQ.slice(1), 10) / 100).toFixed(2)} inHg`;
+      }
+      return out;
+    }
+
+    // Show the raw METAR strip and fill only the ATIS boxes the METAR actually covers
+    function applyMetar(prefix, label, metar) {
+      metar = (metar || '').trim();
+      document.getElementById(`${prefix}_metar_raw`).textContent = metar ? `${label} METAR: ${metar}` : `${label} METAR: Not loaded`;
+      const parsed = metar ? parseMetar(metar) : {};
+      ['wind', 'vis', 'sky', 'temp', 'qnh'].forEach(key => setAutoField(`${prefix}_${key}`, parsed[key]));
+    }
+
+    // Import SimBrief OFP via public JSON fetcher
+    async function importSimBrief() {
+      const user = document.getElementById('sb_username').value.trim();
+      const status = document.getElementById('status_msg');
+      if (!user) {
+        status.textContent = 'Enter SimBrief username/ID first';
+        return;
+      }
+      status.textContent = 'Fetching SimBrief OFP...';
+      try {
+        const param = /^\d+$/.test(user) ? `userid=${encodeURIComponent(user)}` : `username=${encodeURIComponent(user)}`;
+        const res = await fetch(`https://www.simbrief.com/api/xml.fetcher.php?${param}&json=1`);
+        if (!res.ok) throw new Error('Network response failed');
+        const data = await res.json();
+        if (data.fetch && data.fetch.status && data.fetch.status !== 'Success') {
+          status.textContent = `SimBrief: ${data.fetch.status}`;
+          return;
+        }
+
+        const general = data.general || {};
+        const origin = data.origin || {};
+        const dest = data.destination || {};
+        const atc = data.atc || {};
+        const aircraft = data.aircraft || {};
+
+        setAutoField('callsign', atc.callsign);
+        setAutoField('aircraft', aircraft.icaocode);
+        setAutoField('dep_icao', origin.icao_code);
+        setAutoField('arr_icao', dest.icao_code);
+        setAutoField('date_utc', new Date().toUTCString().slice(5, 16));
+
+        const altFt = parseInt(general.initial_altitude, 10);
+        const initAlt = altFt > 0 ? `FL${Math.round(altFt / 100)}` : '';
+        setAutoField('cruise_fl', initAlt);
+        setAutoField('clr_exp_fl', initAlt);
+
+        setAutoField('dep_rwy', origin.plan_rwy);
+        setAutoField('to_rwy', origin.plan_rwy);
+        setAutoField('arr_rwy', dest.plan_rwy);
+
+        setAutoField('clr_sid', general.sid_ident);
+        setAutoField('star', general.star_ident);
+        setAutoField('route', general.route);
+
+        applyMetar('dep', 'DEP', origin.metar);
+        applyMetar('arr', 'ARR', dest.metar);
+
+        saveState();
+        status.textContent = `Loaded ${origin.icao_code || '----'} → ${dest.icao_code || '----'}`;
+      } catch (err) {
+        console.error(err);
+        status.textContent = 'Error fetching SimBrief OFP';
+      }
+    }
+
+    // Fetch live VATSIM ATC frequencies for Departure & Arrival ICAOs
+    async function fetchVatsimAtc() {
+      const dep = document.getElementById('dep_icao').value.trim().toUpperCase();
+      const arr = document.getElementById('arr_icao').value.trim().toUpperCase();
+      const status = document.getElementById('status_msg');
+
+      if (!dep && !arr) {
+        status.textContent = 'Enter Departure or Arrival ICAO first';
+        return;
+      }
+
+      status.textContent = 'Checking live VATSIM ATC...';
+      try {
+        const res = await fetch('https://data.vatsim.net/v3/vatsim-data.json');
+        if (!res.ok) throw new Error('Network response failed');
+        const data = await res.json();
+        const controllers = data.controllers || [];
+
+        const findFreq = (icao, suffix) => {
+          if (!icao) return '';
+          const match = controllers.find(c =>
+            c.callsign && c.callsign.startsWith(icao) && c.callsign.endsWith(suffix)
+          );
+          return match ? match.frequency : '';
+        };
+
+        let found = 0;
+        const fill = (id, freq) => { if (setAutoField(id, freq)) found++; };
+
+        if (dep) {
+          fill('freq_del', findFreq(dep, '_DEL'));
+          fill('freq_gnd', findFreq(dep, '_GND'));
+          fill('freq_twr', findFreq(dep, '_TWR'));
+          fill('freq_dep', findFreq(dep, '_APP') || findFreq(dep, '_DEP'));
+        }
+
+        if (arr) {
+          fill('freq_app', findFreq(arr, '_APP'));
+          fill('freq_arr_twr', findFreq(arr, '_TWR'));
+          fill('freq_arr_gnd', findFreq(arr, '_GND'));
+        }
+
+        saveState();
+        status.textContent = found ? `VATSIM ATC: ${found} frequenc${found === 1 ? 'y' : 'ies'} online` : 'VATSIM ATC: no controllers online';
+      } catch (err) {
+        console.error(err);
+        status.textContent = 'Could not reach VATSIM data feed';
+      }
+    }
+
+    // Reset sheet for a new flight (preserves SimBrief username)
+    function resetSheet() {
+      if (!confirm('Clear all flight notes for a new flight?')) return;
+      const savedUser = document.getElementById('sb_username').value;
+      FIELD_IDS.forEach(id => {
+        if (id !== 'sb_username' && document.getElementById(id)) {
+          document.getElementById(id).value = '';
+        }
+      });
+      document.getElementById('sb_username').value = savedUser;
+      autoFilled = {};
+      document.getElementById('dep_metar_raw').textContent = 'DEP METAR: Not loaded';
+      document.getElementById('arr_metar_raw').textContent = 'ARR METAR: Not loaded';
+      document.getElementById('status_msg').textContent = 'Sheet cleared';
+      saveState();
+      clearInk(false);
+    }
+
+    loadState();
+
+    // ---------- Freehand ink overlay (Apple Pencil) ----------
+    // Strokes are stored as vectors so they can be redrawn crisply after resizes,
+    // orientation changes and theme switches. Each stroke is a flat array of
+    // [x / sheetWidth, y (CSS px from sheet top), pressure, ...]. X is stored as a
+    // fraction because the sheet's grid columns scale with width while row heights don't.
+    const INK_STORAGE_KEY = 'ag268_vatsim_kneeboard_ink_v1';
+    const INK_BASE_WIDTH = 2.2;
+    const INK_MAX_CANVAS_AREA = 16000000; // stay under iOS Safari's canvas memory limit
+
+    const kneeboardEl = document.querySelector('.kneeboard');
+    const inkCanvas = document.getElementById('ink_canvas');
+    const inkCtx = inkCanvas.getContext('2d');
+    const penBtn = document.getElementById('pen_btn');
+
+    let penOn = false;
+    let inkStrokes = [];
+    let activeStroke = null;
+    let activePointerId = null;
+    let inkCssWidth = 0;
+    let inkCssHeight = 0;
+
+    function loadInk() {
+      try {
+        const raw = localStorage.getItem(INK_STORAGE_KEY);
+        if (!raw) return;
+        const data = JSON.parse(raw);
+        if (data && Array.isArray(data.strokes)) {
+          inkStrokes = data.strokes.filter(s => Array.isArray(s) && s.length >= 3 && s.length % 3 === 0);
+        }
+      } catch (e) {
+        console.error('Failed to load saved ink', e);
+      }
+    }
+
+    function saveInk() {
+      try {
+        if (inkStrokes.length) {
+          localStorage.setItem(INK_STORAGE_KEY, JSON.stringify({ v: 1, strokes: inkStrokes }));
+        } else {
+          localStorage.removeItem(INK_STORAGE_KEY);
+        }
+      } catch (e) {
+        console.error('Failed to save ink', e);
+        document.getElementById('status_msg').textContent = 'Ink storage full — Clear Ink to free space';
+      }
+    }
+
+    function prepInkCtx() {
+      const color = getComputedStyle(document.documentElement).getPropertyValue('--ink').trim() || '#1d4ed8';
+      inkCtx.strokeStyle = color;
+      inkCtx.fillStyle = color;
+      inkCtx.lineCap = 'round';
+      inkCtx.lineJoin = 'round';
+    }
+
+    function inkPt(s, i) {
+      return [s[i * 3] * inkCssWidth, s[i * 3 + 1], s[i * 3 + 2]];
+    }
+
+    function inkWidth(p) {
+      return INK_BASE_WIDTH * (0.55 + 0.9 * p);
+    }
+
+    function mid(a, b) {
+      return [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
+    }
+
+    // Curve piece k (1..n-1): from midpoint(P[k-1],P[k]) through P[k] to midpoint(P[k],P[k+1]).
+    function drawInkCurve(s, k) {
+      const prev = inkPt(s, k - 1), cur = inkPt(s, k), next = inkPt(s, k + 1);
+      const start = k === 1 ? prev : mid(prev, cur);
+      const end = mid(cur, next);
+      inkCtx.lineWidth = inkWidth(cur[2]);
+      inkCtx.beginPath();
+      inkCtx.moveTo(start[0], start[1]);
+      inkCtx.quadraticCurveTo(cur[0], cur[1], end[0], end[1]);
+      inkCtx.stroke();
+    }
+
+    // Closing piece: straight line into the final point (or a dot for a single tap).
+    function drawInkTail(s) {
+      const n = s.length / 3 - 1;
+      const last = inkPt(s, n);
+      if (n === 0) {
+        inkCtx.beginPath();
+        inkCtx.arc(last[0], last[1], inkWidth(last[2]) / 2, 0, Math.PI * 2);
+        inkCtx.fill();
+        return;
+      }
+      const prev = inkPt(s, n - 1);
+      const start = n === 1 ? prev : mid(prev, last);
+      inkCtx.lineWidth = inkWidth(last[2]);
+      inkCtx.beginPath();
+      inkCtx.moveTo(start[0], start[1]);
+      inkCtx.lineTo(last[0], last[1]);
+      inkCtx.stroke();
+    }
+
+    function drawInkStroke(s, includeTail) {
+      const n = s.length / 3 - 1;
+      for (let k = 1; k < n; k++) drawInkCurve(s, k);
+      if (includeTail) drawInkTail(s);
+    }
+
+    function redrawInk() {
+      if (!inkCssWidth) return;
+      inkCtx.clearRect(0, 0, inkCssWidth, inkCssHeight);
+      prepInkCtx();
+      inkStrokes.forEach(s => drawInkStroke(s, true));
+      if (activeStroke && activeStroke.length) drawInkStroke(activeStroke, false);
+    }
+
+    function resizeInk() {
+      const w = kneeboardEl.clientWidth;
+      const h = kneeboardEl.clientHeight;
+      if (!w || !h) return;
+      let dpr = window.devicePixelRatio || 1;
+      if (w * h * dpr * dpr > INK_MAX_CANVAS_AREA) dpr = Math.sqrt(INK_MAX_CANVAS_AREA / (w * h));
+      inkCssWidth = w;
+      inkCssHeight = h;
+      inkCanvas.width = Math.max(1, Math.round(w * dpr));
+      inkCanvas.height = Math.max(1, Math.round(h * dpr));
+      inkCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      redrawInk();
+    }
+
+    function addInkPoint(ev, rect) {
+      const x = Math.round(((ev.clientX - rect.left) / rect.width) * 10000) / 10000;
+      const y = Math.round((ev.clientY - rect.top) * 10) / 10;
+      const rawP = ev.pointerType === 'pen' && ev.pressure > 0 ? ev.pressure : 0.5;
+      const p = Math.round(Math.min(1, Math.max(0.1, rawP)) * 100) / 100;
+
+      const len = activeStroke.length;
+      if (len) {
+        const dx = (x - activeStroke[len - 3]) * inkCssWidth;
+        const dy = y - activeStroke[len - 2];
+        if (dx * dx + dy * dy < 0.25) return; // skip sub-half-pixel jitter
+      }
+      activeStroke.push(x, y, p);
+      const m = activeStroke.length / 3 - 1;
+      if (m >= 2) drawInkCurve(activeStroke, m - 1);
+    }
+
+    function endInkStroke() {
+      if (!activeStroke) return;
+      const stroke = activeStroke;
+      activeStroke = null;
+      activePointerId = null;
+      if (!stroke.length) return;
+      pushUndo();
+      drawInkTail(stroke);
+      inkStrokes.push(stroke);
+      saveInk();
+    }
+
+    let eraserOn = false;
+    let erasing = null;
+    const undoStack = [];
+    const undoBtn = document.getElementById('undo_btn');
+    const eraserBtn = document.getElementById('eraser_btn');
+    function pushUndo() {
+      undoStack.push(inkStrokes.slice());
+      if (undoStack.length > 50) undoStack.shift();
+      undoBtn.disabled = false;
+    }
+    function undoInk() {
+      if (!undoStack.length) return;
+      inkStrokes = undoStack.pop();
+      undoBtn.disabled = !undoStack.length;
+      saveInk();
+      redrawInk();
+    }
+    function eraseAt(ev) {
+      const rect = inkCanvas.getBoundingClientRect();
+      const x = ev.clientX - rect.left, y = ev.clientY - rect.top, r2 = 121;
+      const keep = inkStrokes.filter(st => {
+        for (let i = 0; i < st.length; i += 3) {
+          const dx = st[i] * inkCssWidth - x, dy = st[i + 1] - y;
+          if (dx * dx + dy * dy < r2) return false;
+        }
+        return true;
+      });
+      if (keep.length !== inkStrokes.length) {
+        if (!erasing.pushed) { pushUndo(); erasing.pushed = true; }
+        inkStrokes = keep;
+        redrawInk();
+      }
+    }
+    inkCanvas.addEventListener('pointerdown', e => {
+      if (eraserOn && e.pointerType !== 'touch') {
+        e.preventDefault();
+        erasing = { id: e.pointerId, pushed: false };
+        try { inkCanvas.setPointerCapture(e.pointerId); } catch (_) {}
+        eraseAt(e);
+      }
+    });
+    inkCanvas.addEventListener('pointermove', e => {
+      if (erasing && e.pointerId === erasing.id) { e.preventDefault(); eraseAt(e); }
+    });
+    ['pointerup', 'pointercancel', 'lostpointercapture'].forEach(type => {
+      inkCanvas.addEventListener(type, e => {
+        if (erasing && e.pointerId === erasing.id) { if (erasing.pushed) saveInk(); erasing = null; }
+      });
+    });
+    function toggleEraser() {
+      eraserOn = !eraserOn;
+      if (eraserOn && penOn) togglePen();
+      kneeboardEl.classList.toggle('eraser-on', eraserOn);
+      eraserBtn.textContent = eraserOn ? 'Eraser: On' : 'Eraser: Off';
+      eraserBtn.setAttribute('aria-pressed', String(eraserOn));
+      eraserBtn.classList.toggle('btn-eraser-active', eraserOn);
+      document.getElementById('status_msg').textContent = eraserOn ? 'Eraser on — touch a stroke to remove it' : 'Eraser off';
+    }
+
+    inkCanvas.addEventListener('pointerdown', e => {
+      if (!penOn || activeStroke) return;
+      if (e.pointerType === 'touch') return; // fingers/palm scroll; Apple Pencil (and mouse) draw
+      if (e.pointerType === 'mouse' && e.button !== 0) return;
+      e.preventDefault();
+      activePointerId = e.pointerId;
+      try { inkCanvas.setPointerCapture(e.pointerId); } catch (_) {}
+      activeStroke = [];
+      prepInkCtx();
+      addInkPoint(e, inkCanvas.getBoundingClientRect());
+    });
+
+    inkCanvas.addEventListener('pointermove', e => {
+      if (!activeStroke || e.pointerId !== activePointerId) return;
+      e.preventDefault();
+      const rect = inkCanvas.getBoundingClientRect();
+      const coalesced = typeof e.getCoalescedEvents === 'function' ? e.getCoalescedEvents() : [];
+      (coalesced.length ? coalesced : [e]).forEach(ev => addInkPoint(ev, rect));
+    });
+
+    ['pointerup', 'pointercancel', 'lostpointercapture'].forEach(type => {
+      inkCanvas.addEventListener(type, e => {
+        if (e.pointerId === activePointerId) endInkStroke();
+      });
+    });
+
+    // iOS: stop Apple Pencil touches from scrolling the page or triggering
+    // selection, and block palm scrolling while a stroke is in progress.
+    function blockStylusTouch(e) {
+      if (!penOn && !eraserOn) return;
+      if (activeStroke || erasing) { e.preventDefault(); return; }
+      for (let i = 0; i < e.changedTouches.length; i++) {
+        if (e.changedTouches[i].touchType === 'stylus') { e.preventDefault(); return; }
+      }
+    }
+    inkCanvas.addEventListener('touchstart', blockStylusTouch, { passive: false });
+    inkCanvas.addEventListener('touchmove', blockStylusTouch, { passive: false });
+
+    function togglePen() {
+      penOn = !penOn;
+      if (penOn && eraserOn) toggleEraser();
+      kneeboardEl.classList.toggle('pen-on', penOn);
+      penBtn.textContent = penOn ? 'Pen: On (Draw)' : 'Pen: Off';
+      penBtn.setAttribute('aria-pressed', String(penOn));
+      penBtn.classList.toggle('btn-pen-active', penOn);
+      if (penOn) {
+        // Dismiss the keyboard so the sheet is free for drawing
+        if (document.activeElement && document.activeElement !== document.body) document.activeElement.blur();
+        document.getElementById('status_msg').textContent = 'Pen on — draw with Apple Pencil, scroll with finger';
+      } else {
+        endInkStroke();
+        document.getElementById('status_msg').textContent = 'Pen off — typing & Scribble enabled';
+      }
+    }
+
+    function clearInk(ask = true) {
+      if (ask && inkStrokes.length && !confirm('Clear all handwritten ink from the sheet?')) return;
+      if (ask && inkStrokes.length) pushUndo();
+      if (!ask) { undoStack.length = 0; undoBtn.disabled = true; }
+      inkStrokes = [];
+      activeStroke = null;
+      activePointerId = null;
+      saveInk();
+      redrawInk();
+      if (ask) document.getElementById('status_msg').textContent = 'Ink cleared';
+    }
+
+    loadInk();
+    resizeInk();
+    if (typeof ResizeObserver === 'function') {
+      new ResizeObserver(() => {
+        if (kneeboardEl.clientWidth !== inkCssWidth || kneeboardEl.clientHeight !== inkCssHeight) resizeInk();
+      }).observe(kneeboardEl);
+    } else {
+      window.addEventListener('resize', resizeInk);
+    }
+    window.addEventListener('orientationchange', () => setTimeout(resizeInk, 250));
+  </script>
+</body>
+</html>
